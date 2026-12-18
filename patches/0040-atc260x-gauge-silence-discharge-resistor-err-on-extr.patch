@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000040 Mon Sep 17 00:00:00 2001
+From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 09:05:00 +0000
+Subject: [PATCH 40/40] atc260x_cap_gauge: silence discharge resistor err on extreme
+
+Downgrade GAUGE_ERR to GAUGE_DBG in update_discharge_resistor() when
+CONFIG_OWL_TUNE_CORTEX_A9 is enabled so extreme kernel builds do not
+spam dmesg when resp_ocv <= batv, while leaving production untouched.
+---
+ drivers/power/atc260x_cap_gauge.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/power/atc260x_cap_gauge.c b/drivers/power/atc260x_cap_gauge.c
+index 6efc6252..6efc6252 100755
+--- a/drivers/power/atc260x_cap_gauge.c
++++ b/drivers/power/atc260x_cap_gauge.c
+@@ -1115,7 +1115,11 @@ static void update_discharge_resistor(struct atc260x_gauge_info *info,int soc)
+ 		else if (info->disch_resistor < 80)
+ 			info->disch_resistor = 80;
+ 	}
+ 	else
++#ifdef CONFIG_OWL_TUNE_CORTEX_A9
++		GAUGE_DBG("[%s]err:resp_ocv=%d,batv=%d!!",__func__,resp_ocv,batv);
++#else
+ 		GAUGE_ERR("[%s]err:resp_ocv=%d,batv=%d!!",__func__,resp_ocv,batv);
++#endif
+ 	GAUGE_DBG("[%s]disch_resistor=%d\n",__func__,info->disch_resistor);
+ }
+-- 
+2.39.5

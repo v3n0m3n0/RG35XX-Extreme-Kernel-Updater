@@ -1,0 +1,188 @@
+From e28a6aa248a33ab5268ad8bec1f9894e0abe80de Mon Sep 17 00:00:00 2001
+From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 14:14:45 +0000
+Subject: [PATCH 38/39] arm owl: optional cortex-a9 tune and isolated NANDPLL
+ GPU OC
+
+---
+ arch/arm/Makefile                             |  4 ++
+ arch/arm/mach-owl/Kconfig                     | 14 ++++++
+ arch/arm/mach-owl/clocktree-atm7059.c         |  4 ++
+ .../services4/system/omap/owl_gpu_clk.c       | 47 +++++++++++++++++--
+ 4 files changed, 66 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm/Makefile b/arch/arm/Makefile
+index ef8ee8c..7ed94d3 100755
+--- a/arch/arm/Makefile
++++ b/arch/arm/Makefile
+@@ -120,6 +120,10 @@ endif
+ KBUILD_CFLAGS	+=$(CFLAGS_ABI) $(CFLAGS_ISA) $(arch-y) $(tune-y) $(call cc-option,-mshort-load-bytes,$(call cc-option,-malignment-traps,)) -msoft-float -Uarm
+ KBUILD_AFLAGS	+=$(CFLAGS_ABI) $(AFLAGS_ISA) $(arch-y) $(tune-y) -include asm/unified.h -msoft-float
+ 
++ifeq ($(CONFIG_OWL_TUNE_CORTEX_A9),y)
++KBUILD_CFLAGS	+= $(call cc-option,-mtune=cortex-a9,)
++endif
++
+ CHECKFLAGS	+= -D__arm__
+ 
+ #Default value
+diff --git a/arch/arm/mach-owl/Kconfig b/arch/arm/mach-owl/Kconfig
+index cb2168a..1e9a280 100755
+--- a/arch/arm/mach-owl/Kconfig
++++ b/arch/arm/mach-owl/Kconfig
+@@ -177,3 +177,17 @@ config CPUFREQ_ACTIONS
+ 
+ config OWL_CLOSE_PATCH
+ 	bool
++
++config OWL_TUNE_CORTEX_A9
++	bool "Tune kernel build for Cortex-A9"
++	default n
++	help
++	  Adds -mtune=cortex-a9 to KBUILD_CFLAGS for the experimental extreme profile.
++
++config OWL_GPU_EXTREME_OC
++	bool "Enable isolated NANDPLL GPU OC profiles (480/516 MHz)"
++	default n
++	help
++	  Moves PowerVR SGX544MP performanceL2 (480 MHz @ 1.20V) and performanceL3
++	  (516 MHz @ 1.25V) to NANDPLL so DISPLAYPLL is untouched. Keeps safe
++	  performanceL1 (400 MHz @ 1.125V) as normal_policy on boot.
+diff --git a/arch/arm/mach-owl/clocktree-atm7059.c b/arch/arm/mach-owl/clocktree-atm7059.c
+index 0ab4774..939b91a 100755
+--- a/arch/arm/mach-owl/clocktree-atm7059.c
++++ b/arch/arm/mach-owl/clocktree-atm7059.c
+@@ -3387,7 +3387,11 @@ static struct clk_lookup lookup_table[CLOCK__MAX + MOD__MAX_IN_CLK] = {
+         .clk = &owl_clks[CLOCK__DDRPLL],
+     },
+     [CLOCK__NANDPLL] = {
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++        .con_id = clocks[CLOCK__NANDPLL].name,
++#else
+         .con_id = NULL, /* hide nandpll to ease debug work */
++#endif
+         .clk = &owl_clks[CLOCK__NANDPLL],
+     },
+     [CLOCK__DISPLAYPLL] = {
+diff --git a/drivers/gpu/pvr/eurasia_km_linux/services4/system/omap/owl_gpu_clk.c b/drivers/gpu/pvr/eurasia_km_linux/services4/system/omap/owl_gpu_clk.c
+index 387d333..657be3e 100755
+--- a/drivers/gpu/pvr/eurasia_km_linux/services4/system/omap/owl_gpu_clk.c
++++ b/drivers/gpu/pvr/eurasia_km_linux/services4/system/omap/owl_gpu_clk.c
+@@ -52,8 +52,13 @@ GPUPOLICY_CONFIG gpu_policy_list_configs[IC_NUMBER_OF_LEVEL] =
+ 			{240000000,1025000,"DEV_CLK"},
+ 			{300000000,1050000,"DEV_CLK"},
+ 			{400000000,1125000,"DEV_CLK"},
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++			{480000000,1200000,"NANDPLL"},
++			{480000000,1200000,"NANDPLL"},
++#else
+ 			{480000000,1200000,"DISPLAYPLL"},
+ 			{480000000,1200000,"DISPLAYPLL"},
++#endif
+ 		}
+ 	},
+ 	{
+@@ -63,8 +68,13 @@ GPUPOLICY_CONFIG gpu_policy_list_configs[IC_NUMBER_OF_LEVEL] =
+ 			{240000000,1025000,"DEV_CLK"},
+ 			{300000000,1050000,"DEV_CLK"},
+ 			{400000000,1125000,"DEV_CLK"},
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++			{480000000,1200000,"NANDPLL"},
++			{480000000,1200000,"NANDPLL"},
++#else
+ 			{480000000,1200000,"DISPLAYPLL"},
+ 			{480000000,1200000,"DISPLAYPLL"},
++#endif
+ 		}
+ 	}
+ };
+@@ -106,11 +116,21 @@ static ssize_t gpu_runtime_store(struct owl_gpu *gpu,const char *buf, size_t cou
+ 	
+ GPU_ATTR(devices,S_IRUGO|S_IWUSR,gpu_devices_show,gpu_devices_store);
+ GPU_ATTR(runtime,S_IRUGO|S_IWUSR,gpu_runtime_show,gpu_runtime_store);
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++static ssize_t gpu_extreme_oc_show(struct owl_gpu *gpu, char *buf)
++{
++	return sprintf(buf, "1\n");
++}
++GPU_ATTR(extreme_oc,S_IRUGO,gpu_extreme_oc_show,NULL);
++#endif
+ 
+ 
+ static struct attribute *gpu_attrs[] = {
+ 	&gpu_attr_devices.attr,
+ 	&gpu_attr_runtime.attr,
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++	&gpu_attr_extreme_oc.attr,
++#endif
+ 	NULL,
+ };
+ 
+@@ -224,6 +244,12 @@ static ssize_t gpu_devices_store(struct owl_gpu *gpu,const char *buf, size_t cou
+ 	{
+ 		owl_gpu_fun_active(GPU_PERFORMANCE_L1);
+ 	}
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++	else if(mode==6010)
++	{
++		owl_gpu_fun_active(GPU_PERFORMANCE_L2);
++	}
++#endif
+ 
+ 	return count;
+ }
+@@ -386,6 +412,12 @@ static int owl_set_gpu_clk_rate(unsigned long freq_wanted,const char *clkbuf,con
+ 	int ret=-1;
+ 	struct clk *clk= clk_get(NULL, clkbuf);
+ 	struct clk *pll= clk_get(NULL, pllbuf);
++	if (IS_ERR(clk) || IS_ERR(pll)) {
++		if (!IS_ERR(clk)) clk_put(clk);
++		if (!IS_ERR(pll)) clk_put(pll);
++		printk("failed to get gpu clk/pll, %s/%s\n", clkbuf, pllbuf);
++		return -ENOENT;
++	}
+ 	clk_set_parent(clk, pll);
+ 	freq = clk_round_rate(clk, freq_wanted);
+ 
+@@ -405,7 +437,12 @@ static unsigned long owl_adjust_pll_freq(unsigned long freq_wanted,const char *p
+ {
+ 	int ret=0;
+ 	struct clk * pll_clk = clk_get(NULL, pll);
+-	unsigned long pll_freq = clk_get_rate(pll_clk);
++	unsigned long pll_freq;
++	if (IS_ERR(pll_clk)) {
++		printk("failed to get pll, %s\n", pll);
++		return -ENOENT;
++	}
++	pll_freq = clk_get_rate(pll_clk);
+ 	unsigned long pref_freq = 480000000; //480M\A3\ACDISPPLL divider 1
+ 
+ 	if(freq_wanted >= pref_freq && 
+@@ -459,10 +496,10 @@ static int set_gpu_freq(unsigned long freq_wanted,const char *pll)
+ {
+ 	int ret = 0, err = 0;
+ 	
+-	owl_adjust_pll_freq(freq_wanted, pll);
+-	
+ 	owlPreClockChange(owl_gpu.SGXDeviceIndex);
+ 	
++	owl_adjust_pll_freq(freq_wanted, pll);
++	
+ 	err = owl_set_gpu_clk_rate(freq_wanted,"GPU3D_CORECLK",pll);
+ 	ret += err;
+ 	err = owl_set_gpu_clk_rate(freq_wanted,"GPU3D_SYSCLK",pll);
+@@ -488,7 +525,11 @@ int pvr_set_policy(enum gpu_clk_mode mode)
+ 	//mode = GPU_PERFORMANCE_L1;
+ 	if (mode < 0 || mode >= GPU_NUMBER_OF_POLICY || mode == owl_gpu.clk_mode)
+ 	{
++#ifdef CONFIG_OWL_GPU_EXTREME_OC
++		pr_debug("owl_gpu_fun_active mode not changed %d\n",mode);
++#else
+ 		DEBUG_PRINTK("owl_gpu_fun_active mode not changed %d\n",mode); 
++#endif
+ 		ret = -1;
+ 		goto exit_out;
+ 	}
+-- 
+2.39.5
+

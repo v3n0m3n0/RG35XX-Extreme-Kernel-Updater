@@ -1,0 +1,96 @@
+From 6ac578cfe1eb49de9267485bb4b77eb764838176 Mon Sep 17 00:00:00 2001
+From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 19:11:00 +0000
+Subject: [PATCH] arm: add optional OWL_HZ_300 and fix PVR/hotplug HZ math
+
+---
+ arch/arm/Kconfig                              |  8 ++++++++
+ arch/arm/mach-owl/hotplug-owl.c               | 20 +++++++++----------
+ .../services4/srvkm/env/linux/osfunc.c        |  2 +-
+ 3 files changed, 19 insertions(+), 11 deletions(-)
+
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+index 7f61627..34c9c55 100755
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -1748,12 +1748,20 @@ config ARCH_NR_GPIO
+ 
+ source kernel/Kconfig.preempt
+ 
++config OWL_HZ_300
++	bool "Use 300 Hz timer tick on Actions OWL (experimental)"
++	depends on ARCH_OWL
++	default n
++	help
++	  Experimental 300 Hz tick rate for A/B testing against 100 Hz.
++
+ config HZ
+ 	int
+ 	default 200 if ARCH_EBSA110 || ARCH_S3C24XX || ARCH_S5P64X0 || \
+ 		ARCH_S5PV210 || ARCH_EXYNOS4
+ 	default AT91_TIMER_HZ if ARCH_AT91
+ 	default SHMOBILE_TIMER_HZ if ARCH_SHMOBILE
++	default 300 if OWL_HZ_300
+ 	default 100
+ 
+ config SCHED_HRTICK
+diff --git a/arch/arm/mach-owl/hotplug-owl.c b/arch/arm/mach-owl/hotplug-owl.c
+index 820895c..04c1d82 100755
+--- a/arch/arm/mach-owl/hotplug-owl.c
++++ b/arch/arm/mach-owl/hotplug-owl.c
+@@ -97,8 +97,8 @@ enum SUSPEND_STAT{
+ //#define BOOT_DELAY	60
+ #define BOOT_DELAY	5
+ 
+-#define CHECK_DELAY_ON	 (.1*HZ * 2)
+-#define CHECK_DELAY_OFF  (.1*HZ)
++#define CHECK_DELAY_ON	 ((HZ / 10) * 2)
++#define CHECK_DELAY_OFF  ((HZ / 10))
+ 
+ #define TRANS_RQ 2
+ #define TRANS_LOAD_RQ 20
+@@ -167,20 +167,20 @@ static DEFINE_MUTEX(hotplug_lock);
+ static DEFINE_PER_CPU(struct cpu_time_info, hotplug_cpu_time);
+ static struct cpu_hotplug_rat cpu_plug_rate_def[] = {
+ 		{
+-			.up_rate   = .1*HZ,	//unused
+-			.down_rate = .1*HZ	//after 2->1, in
++			.up_rate   = (HZ / 10),	//unused
++			.down_rate = (HZ / 10)	//after 2->1, in
+ 		},
+ 		{
+-			.up_rate   = .1*HZ * 4,	//after 1->2, in or out
+-			.down_rate = .1*HZ * 4	//after 3->2, in or out
++			.up_rate   = (HZ / 10) * 4,	//after 1->2, in or out
++			.down_rate = (HZ / 10) * 4	//after 3->2, in or out
+ 		},
+ 		{
+-			.up_rate   = .1*HZ * 4,	//after 2->3, in or out
+-			.down_rate = .1*HZ * 2	//after 4->3, in or out
++			.up_rate   = (HZ / 10) * 4,	//after 2->3, in or out
++			.down_rate = (HZ / 10) * 2	//after 4->3, in or out
+ 		},
+ 		{
+-			.up_rate   = .1*HZ * 2,	//after 3->4, out
+-			.down_rate = .1*HZ		//unused
++			.up_rate   = (HZ / 10) * 2,	//after 3->4, out
++			.down_rate = (HZ / 10)		//unused
+ 		},
+ };
+ 
+diff --git a/drivers/gpu/pvr/eurasia_km_linux/services4/srvkm/env/linux/osfunc.c b/drivers/gpu/pvr/eurasia_km_linux/services4/srvkm/env/linux/osfunc.c
+index c982fd4..87208b4 100755
+--- a/drivers/gpu/pvr/eurasia_km_linux/services4/srvkm/env/linux/osfunc.c
++++ b/drivers/gpu/pvr/eurasia_km_linux/services4/srvkm/env/linux/osfunc.c
+@@ -726,7 +726,7 @@ IMG_UINT32 OSClockus(IMG_VOID)
+ {
+     IMG_UINT32 time, j = jiffies;
+ 
+-    time = j * (1000000 / HZ);
++    time = jiffies_to_usecs(j);
+ 
+     return time;
+ }
+-- 
+2.39.5
+

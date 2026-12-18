@@ -1,0 +1,96 @@
+From 7c34c2f417d6ffec3eb009da245dff6ecff9f4c8 Mon Sep 17 00:00:00 2001
+From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 14:14:45 +0000
+Subject: [PATCH 39/39] owlfb: hdmi mirror null guards and clean disable
+
+---
+ drivers/video/owl/fb/owlfb-ioctl.c | 27 ++++++++++++++++-----------
+ drivers/video/owl/fb/owlfb-main.c  |  2 ++
+ drivers/video/owl/fb/owlfb-sysfs.c | 10 ++++++++--
+ 3 files changed, 26 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/video/owl/fb/owlfb-ioctl.c b/drivers/video/owl/fb/owlfb-ioctl.c
+index 57ce3d7..0f980bd 100755
+--- a/drivers/video/owl/fb/owlfb-ioctl.c
++++ b/drivers/video/owl/fb/owlfb-ioctl.c
+@@ -105,13 +105,15 @@ static int owlfb_set_overlay_enable(struct fb_info *fbi,int ovl_id ,bool enable)
+ 		
+ 		ofbi->manager->apply(ofbi->manager);
+ 		
+-		if(fbdev->mirror_fb_id){
++		if(fbdev->mirror_fb_id > 0 && fbdev->mirror_fb_id < fbdev->num_fbs){
+ 			struct fb_info * link_fbi = fbdev->fbs[fbdev->mirror_fb_id];
+-			struct owlfb_info *link_ofbi = FB2OFB(link_fbi);
+-			link_ofbi->manager->get_cursor_info(link_ofbi->manager,&cursor);
+-			cursor.enable = enable;		
+-			link_ofbi->manager->set_cursor_info(link_ofbi->manager,&cursor);
+-			link_ofbi->manager->apply(link_ofbi->manager);
++			struct owlfb_info *link_ofbi = link_fbi ? FB2OFB(link_fbi) : NULL;
++			if(link_ofbi && link_ofbi->manager){
++				link_ofbi->manager->get_cursor_info(link_ofbi->manager,&cursor);
++				cursor.enable = enable;		
++				link_ofbi->manager->set_cursor_info(link_ofbi->manager,&cursor);
++				link_ofbi->manager->apply(link_ofbi->manager);
++			}
+ 		}		
+ 	}else{
+ 		if(ovl_id > ofbi->num_overlays){
+@@ -259,13 +261,16 @@ static int owlfb_set_overlay_info(struct fb_info *fbi,int ovl_id , struct owlfb_
+ 		
+ 		ofbi->manager->apply(ofbi->manager);
+ 		
+-		if(fbdev->mirror_fb_id){
+-			u16 link_out_w, link_out_h;
+-			u16 link_overscan_w, link_overscan_h;
++		if(fbdev->mirror_fb_id > 0 && fbdev->mirror_fb_id < fbdev->num_fbs){
++			u16 link_out_w = 0, link_out_h = 0;
++			u16 link_overscan_w = 0, link_overscan_h = 0;
+ 			struct fb_info * link_fbi = fbdev->fbs[fbdev->mirror_fb_id];
+-			struct owlfb_info *link_ofbi = FB2OFB(link_fbi);
++			struct owlfb_info *link_ofbi = link_fbi ? FB2OFB(link_fbi) : NULL;
+ 			struct owl_cursor_info link_cursor;			
+-			struct owl_dss_device * link_dssdev = link_ofbi->manager->device;
++			struct owl_dss_device * link_dssdev;
++			if (!link_ofbi || !link_ofbi->manager)
++				return 0;
++			link_dssdev = link_ofbi->manager->device;
+ 			
+ 			link_ofbi->manager->get_cursor_info(link_ofbi->manager,&link_cursor);
+ 			
+diff --git a/drivers/video/owl/fb/owlfb-main.c b/drivers/video/owl/fb/owlfb-main.c
+index 9416292..caa69d3 100755
+--- a/drivers/video/owl/fb/owlfb-main.c
++++ b/drivers/video/owl/fb/owlfb-main.c
+@@ -770,6 +770,8 @@ int owlfb_apply_changes(struct fb_info *fbi, int init, int skip_ovl1)
+ 			struct owl_cursor_info src_cursor;
+ 			struct owl_cursor_info dest_cursor;
+ 			dest_ovl = owl_dss_get_overlay(3);
++			if (!dest_ovl || !dest_ovl->manager)
++				continue;
+ 			
+ 			dest_ovl->get_overlay_info(dest_ovl, &dest_info);
+ 			
+diff --git a/drivers/video/owl/fb/owlfb-sysfs.c b/drivers/video/owl/fb/owlfb-sysfs.c
+index 193a52b..fde7121 100755
+--- a/drivers/video/owl/fb/owlfb-sysfs.c
++++ b/drivers/video/owl/fb/owlfb-sysfs.c
+@@ -107,8 +107,14 @@ static ssize_t store_mirror_to_hdmi(struct device *dev,
+ 		external_mgr->link_fbi	= fbi;
+ 		
+     }else{
+-    	
+-    	dssdev->driver->disable(dssdev);
++    	struct owl_overlay *dest_ovl = owl_dss_get_overlay(3);
++    	if (dest_ovl && dest_ovl->is_enabled && dest_ovl->is_enabled(dest_ovl)) {
++    		dest_ovl->disable(dest_ovl);
++    		if (dest_ovl->manager)
++    			dest_ovl->manager->apply(dest_ovl->manager);
++    	}
++    	if (dssdev->driver && dssdev->driver->disable)
++    		dssdev->driver->disable(dssdev);
+     	external_mgr->mirror_context = false;
+     	external_mgr->link_fbi	= NULL;
+     }   
+-- 
+2.39.5
+
