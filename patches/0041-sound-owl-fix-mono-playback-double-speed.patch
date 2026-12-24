@@ -1,0 +1,44 @@
+From 4141414141414141414141414141414141414141 Mon Sep 17 00:00:00 2001
+From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:40:00 +0100
+Subject: [PATCH] sound: owl/atc2603c: enforce channels_min=2 for playback to fix mono 2x speed
+
+The ATM7059/S500 I2S transmitter (dai-owl.c) always runs in 2.0-channel
+stereo mode and pcm-owl.c already sets atm7059_playback_hw_info.channels_min = 2.
+However, both atm7059_dai.playback and codec_atc2603c_dai.playback advertise
+channels_min = 1, which causes ASoC to allow 1-channel hardware playback
+streams and shifts mono samples into stereo L/R slots at double speed.
+
+Enforce channels_min = 2 on both playback DAIs so ALSA/SDL upmixes mono
+streams cleanly to stereo at 1.0x speed.
+---
+ sound/soc/atc260x/atc2603c-codec/atc2603c-audio-codec.c | 2 +-
+ sound/soc/atc260x/dai-owl.c                             | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/atc260x/atc2603c-codec/atc2603c-audio-codec.c b/sound/soc/atc260x/atc2603c-codec/atc2603c-audio-codec.c
+--- a/sound/soc/atc260x/atc2603c-codec/atc2603c-audio-codec.c
++++ b/sound/soc/atc260x/atc2603c-codec/atc2603c-audio-codec.c
+@@ -1805,7 +1805,7 @@ struct snd_soc_dai_driver codec_atc2603c_dai[] = {
+ 		.id = ATC2603C_AIF,
+ 		.playback = {
+ 			.stream_name = "AIF Playback",
+-			.channels_min = 1,
++			.channels_min = 2,
+ 			.channels_max = 8,
+ 			.rates = ATC2603C_RATES,
+ 			.formats = ATC2603C_FORMATS,
+diff --git a/sound/soc/atc260x/dai-owl.c b/sound/soc/atc260x/dai-owl.c
+--- a/sound/soc/atc260x/dai-owl.c
++++ b/sound/soc/atc260x/dai-owl.c
+@@ -740,7 +740,7 @@ struct snd_soc_dai_driver atm7059_dai = {
+ 	.id = ATM7059_AIF_I2S,
+ 	.playback = {
+ 		.stream_name = "atm7059 dai Playback",
+-		.channels_min = 1,
++		.channels_min = 2,
+ 		.channels_max = 8,
+ 		.rates = ATM7059_STEREO_PLAYBACK_RATES,
+ 		#ifdef CONFIG_SND_UBUNTU
+-- 
+2.39.0
