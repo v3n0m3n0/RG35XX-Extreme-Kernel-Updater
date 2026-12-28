@@ -1,5 +1,5 @@
 From e28a6aa248a33ab5268ad8bec1f9894e0abe80de Mon Sep 17 00:00:00 2001
-From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+From: kernel-rg35xx <build@localhost>
 Date: Tue, 15 Dec 2026 14:14:45 +0000
 Subject: [PATCH 38/39] arm owl: optional cortex-a9 tune and isolated NANDPLL
  GPU OC
@@ -42,12 +42,12 @@ index cb2168a..1e9a280 100755
 +	  Adds -mtune=cortex-a9 to KBUILD_CFLAGS for the experimental extreme profile.
 +
 +config OWL_GPU_EXTREME_OC
-+	bool "Enable isolated NANDPLL GPU OC profiles (480/516 MHz)"
++	bool "Enable isolated NANDPLL GPU OC profile (480 MHz)"
 +	default n
 +	help
-+	  Moves PowerVR SGX544MP performanceL2 (480 MHz @ 1.20V) and performanceL3
-+	  (516 MHz @ 1.25V) to NANDPLL so DISPLAYPLL is untouched. Keeps safe
-+	  performanceL1 (400 MHz @ 1.125V) as normal_policy on boot.
++	  Moves PowerVR SGX544MP performanceL2 (480 MHz @ 1.20V) to NANDPLL
++	  so DISPLAYPLL is untouched. Keeps safe performanceL1 (400 MHz @
++	  1.125V) as normal_policy on boot.
 diff --git a/arch/arm/mach-owl/clocktree-atm7059.c b/arch/arm/mach-owl/clocktree-atm7059.c
 index 0ab4774..939b91a 100755
 --- a/arch/arm/mach-owl/clocktree-atm7059.c

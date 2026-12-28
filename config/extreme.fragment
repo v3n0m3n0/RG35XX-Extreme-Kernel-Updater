@@ -1,0 +1,136 @@
+# Declarative Kconfig delta for RG35XX Extreme kernel profile
+# Base: src/kernel-rg35xx/config/rg35xx.config
+# Applied by: src/kernel-rg35xx/tools/build_kernel.sh --profile extreme
+
+# --- Extreme profile enables (=y) ---
+CONFIG_OWL_TUNE_CORTEX_A9=y
+CONFIG_OWL_GPU_EXTREME_OC=y
+CONFIG_JUMP_LABEL=y
+
+# --- Core invariants (explicitly pinned) ---
+CONFIG_EXFAT_FS=y
+CONFIG_ASHMEM=y
+CONFIG_CMA_SIZE_MBYTES=20
+CONFIG_ZRAM=y
+CONFIG_ZRAM_LZ4=y
+CONFIG_PSTORE_RAM=y
+CONFIG_KALLSYMS=y
+CONFIG_DEFAULT_NOOP=y
+# CONFIG_CPU_IDLE is not set
+# CONFIG_HIGHMEM is not set
+
+# --- CPU hot-path & active overhead removals (=n) ---
+# Note: ARM_VIRT_EXT and SCHED_HRTICK are promptless def_bool y in arch/arm Kconfig.
+# CONFIG_ARM_THUMBEE is not set
+# CONFIG_SMP_ON_UP is not set
+# CONFIG_NETWORK_SECMARK is not set
+
+# --- Real XFRM / IPsec removal (including all selectors) ---
+# CONFIG_XFRM is not set
+# CONFIG_XFRM_ALGO is not set
+# CONFIG_XFRM_MIGRATE is not set
+# CONFIG_INET_ESP is not set
+# CONFIG_INET_XFRM_MODE_TRANSPORT is not set
+# CONFIG_INET_XFRM_MODE_TUNNEL is not set
+# CONFIG_INET_XFRM_MODE_BEET is not set
+# CONFIG_CRYPTO_AUTHENC is not set
+
+# --- Dead crypto / compression / network / FS / IO / hardware trims ---
+# CONFIG_CRYPTO_DES is not set
+# CONFIG_CRYPTO_TWOFISH is not set
+# CONFIG_CRYPTO_TWOFISH_COMMON is not set
+# CONFIG_CRYPTO_MD4 is not set
+# CONFIG_CRYPTO_DEFLATE is not set
+# CONFIG_ZLIB_DEFLATE is not set
+# CONFIG_CRYPTO_ANSI_CPRNG is not set
+# CONFIG_CRYPTO_HW is not set
+# CONFIG_L2TP is not set
+# CONFIG_ETHERNET is not set
+# CONFIG_SPI_BITBANG is not set
+# CONFIG_SPI_GPIO is not set
+# CONFIG_INPUT_TABLET is not set
+# CONFIG_TABLET_USB_WACOM is not set
+# CONFIG_XZ_DEC is not set
+# CONFIG_XZ_DEC_X86 is not set
+# CONFIG_XZ_DEC_POWERPC is not set
+# CONFIG_XZ_DEC_IA64 is not set
+# CONFIG_XZ_DEC_ARM is not set
+# CONFIG_XZ_DEC_ARMTHUMB is not set
+# CONFIG_XZ_DEC_SPARC is not set
+# CONFIG_XZ_DEC_BCJ is not set
+# CONFIG_IOSCHED_DEADLINE is not set
+# CONFIG_COREDUMP is not set
+# CONFIG_ELF_CORE is not set
+# CONFIG_FS_POSIX_ACL is not set
+# CONFIG_TMPFS_POSIX_ACL is not set
+# CONFIG_TMPFS_XATTR is not set
+# CONFIG_EXT4_FS_SECURITY is not set
+# CONFIG_SECURITYFS is not set
+# CONFIG_EXPORTFS is not set
+# CONFIG_FHANDLE is not set
+# CONFIG_DNOTIFY is not set
+# CONFIG_MSDOS_FS is not set
+# CONFIG_NETWORK_FILESYSTEMS is not set
+# CONFIG_IP_ADVANCED_ROUTER is not set
+# CONFIG_IP_MULTIPLE_TABLES is not set
+# CONFIG_FIB_RULES is not set
+# CONFIG_INET_DIAG is not set
+# CONFIG_INET_TCP_DIAG is not set
+# CONFIG_NET_ACTIVITY_STATS is not set
+# CONFIG_THERMAL_GOV_FAIR_SHARE is not set
+# CONFIG_THERMAL_GOV_USER_SPACE is not set
+# CONFIG_HW_RANDOM is not set
+# Note: I2C_ALGOBIT is selected by DRM=y (required by pvrsrvkm).
+# CONFIG_LEDS_TRIGGERS is not set
+
+# --- Existing Extreme disables (=n) ---
+# CONFIG_DEBUG_FS is not set
+# CONFIG_ANDROID_LOW_MEMORY_KILLER is not set
+# CONFIG_ANDROID_TIMED_OUTPUT is not set
+# CONFIG_ANDROID_TIMED_GPIO is not set
+# CONFIG_ANDROID_INTF_ALARM_DEV is not set
+# CONFIG_MMC_BLOCK_BOUNCE is not set
+# CONFIG_BLK_DEV_RAM is not set
+# CONFIG_IP_PNP is not set
+# CONFIG_KEYBOARD_ATKBD is not set
+# CONFIG_SERIO is not set
+# CONFIG_GAMEPORT is not set
+# CONFIG_IIO is not set
+# CONFIG_INPUT_TOUCHSCREEN is not set
+# CONFIG_INPUT_GSENSOR is not set
+# CONFIG_INPUT_LIGHT_GSENSOR is not set
+# CONFIG_BLK_DEV_BSG is not set
+# CONFIG_CHR_DEV_SG is not set
+# CONFIG_USB_MON is not set
+# CONFIG_USB_ACM is not set
+# CONFIG_USB_UAS is not set
+# CONFIG_USB_ACTIONS_ADFUSERVER is not set
+# CONFIG_VIDEO_OWL_CVBS is not set
+# CONFIG_VIDEO_OWL_DSI is not set
+# CONFIG_NLS_CODEPAGE_936 is not set
+# CONFIG_DETECT_HUNG_TASK is not set
+# CONFIG_RCU_CPU_STALL_VERBOSE is not set
+# CONFIG_THERMAL_EMULATION is not set
+# CONFIG_SND_COMPRESS_OFFLOAD is not set
+
+# --- On-demand USB OTG / network / storage modularization (=m) ---
+# Note: USB_BELKIN and USB_ARMLINUX are bools under USB_NET_CDC_SUBSET=m and stay =y.
+# Note: USB_NET_AX88179_178A=m selects PHYLIB, so PHYLIB=m (libphy.ko) is required.
+CONFIG_SCSI=m
+CONFIG_SCSI_MOD=m
+CONFIG_BLK_DEV_SD=m
+CONFIG_USB_STORAGE=m
+CONFIG_MII=m
+CONFIG_PHYLIB=m
+CONFIG_BLK_DEV_LOOP=m
+CONFIG_TUN=m
+CONFIG_USB_USBNET=m
+CONFIG_USB_RTL8150=m
+CONFIG_USB_RTL8152=m
+CONFIG_USB_NET_ASIX=m
+CONFIG_USB_NET_SR9700=m
+CONFIG_USB_NET_SR9800=m
+CONFIG_USB_NET_AX88179_178A=m
+CONFIG_USB_NET_CDCETHER=m
+CONFIG_USB_NET_CDC_NCM=m
+CONFIG_USB_NET_CDC_SUBSET=m

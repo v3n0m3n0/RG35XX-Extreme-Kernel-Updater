@@ -1,5 +1,5 @@
 From 4141414141414141414141414141414141414141 Mon Sep 17 00:00:00 2001
-From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+From: kernel-rg35xx <build@localhost>
 Date: Wed, 23 Dec 2026 23:40:00 +0100
 Subject: [PATCH] sound: owl/atc2603c: enforce channels_min=2 for playback to fix mono 2x speed
 

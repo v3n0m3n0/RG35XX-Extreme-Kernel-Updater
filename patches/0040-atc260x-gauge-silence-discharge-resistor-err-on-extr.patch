@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000040 Mon Sep 17 00:00:00 2001
-From: v3n0m3n0 <v3n0m3n0@users.noreply.github.com>
+From: kernel-rg35xx <build@localhost>
 Date: Wed, 16 Dec 2026 09:05:00 +0000
 Subject: [PATCH 40/40] atc260x_cap_gauge: silence discharge resistor err on extreme
 

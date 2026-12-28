@@ -4,26 +4,24 @@ Standalone, non-destructive **Extreme KERNEL** updater (`KERNEL-Extreme-Updater.
 
 > **Experimental Release:** This is an **experimental kernel build**. Although it has undergone **dozens of hours of hardware testing**, use it at your own discretion — automatic backup and one-click restore of your previous kernel are built in.
 
-> **Ecosystem Compatibility & Upcoming Release:** Most user-space features (CPU/GPU overclocking controls, HDMI mirror controls, opt-in ZRAM toggle, extended HUD, Wi-Fi/USB scripts) require **[MiaUI-RG35XX-Unofficial-Update-Pack](https://github.com/v3n0m3n0/MiaUI-RG35XX-Unofficial-Update-Pack)**, and maximum PSP performance is unlocked alongside the optimized `ppsspp_libretro.so` core from **[RG35XX-Libretro-Cores-Updater](https://github.com/v3n0m3n0/RG35XX-Libretro-Cores-Updater)**. A new **full compilation** of *Unofficial Update Pack* with additional features is coming soon.
+> **Looking for everything in one download?** For a ready-to-flash SD card image or complete all-in-one package (kernel + system + all cores + shaders + overlays + Web Manager), see **[MiaUI-Extended-Extreme-RG35XX](https://github.com/v3n0m3n0/MiaUI-Extended-Extreme-RG35XX)**. For selective updates, pair this kernel with **[MiaUI-RG35XX-Unofficial-Update-Pack](https://github.com/v3n0m3n0/MiaUI-RG35XX-Unofficial-Update-Pack)** and **[RG35XX-Libretro-Cores-Updater](https://github.com/v3n0m3n0/RG35XX-Libretro-Cores-Updater)**.
 
 ---
 
-## Included Payload (`v1.1.0` — Linux `3.10.37` Extreme)
+## Included Payload (`v2.0.0` — Linux `3.10.37` Extreme)
 
 | Component | Target Path | Size / Count | MD5 |
 | :--- | :--- | ---: | :--- |
-| **`uImage-rg35xx-extreme`** | `p1:/uImage` | `2,949,576 B` | `71648058d4bdfcd6926fe3a1fa4eb2eb` |
-| **Wi-Fi & USB `.ko` modules** | `/lib/modules/3.10.37/` | `30` modules (`5` Wi-Fi + `25` USB) | Verified in `manifest.json` |
+| **`uImage-rg35xx-extreme`** | `p1:/uImage` | `2,752,392 B` | `43729c79e3b73abd2d2b7a2c1a7a324f` |
+| **USB, Wi-Fi & system `.ko` modules** | `/lib/modules/3.10.37/` | **`38` modules** (`31` USB + `5` Wi-Fi + `loop.ko`, `tun.ko`) | Verified in `manifest.json` |
 
-### What's New in `v1.1.0`
-- **Mono Audio 2× Speed Fix (patch `0041`):** Enforces `channels_min = 2` on both `atm7059_dai.playback` and `codec_atc2603c_dai.playback` so mono audio streams play at proper `1.0×` speed instead of double speed.
-- **MiaUI `v3.0.2` / `v3.0.0` Compatibility:** Verified safe alongside both MiaUI `v3.0.2` and `v3.0.0` bases.
+`uImage-rg35xx-extreme` SHA-256: `b0a1811e6e4872f414a7b7a160ad98b02c80f0ec5cfe935460c2754beb43cc2a`
 
-### Key Highlights
-- **Stable GPU Overclock (`400 / 480 MHz`):** Cortex-A9 tuning and `NANDPLL` GPU overclock (`480 MHz`) with unstable clock levels removed.
-- **HDMI Mirroring & Clean Disable:** Null-safe HDMI mirror path and clean output disablement.
-- **Quiet & Lean Runtime:** Silenced repetitive battery-gauge resistor log spam; includes Wi-Fi (`8188etv`, `8723bu`) and USB (`xpad`, HID, USB audio, USB Ethernet) kernel modules.
-- **Safe Backup & Restore:** Never touches ROMs, saves, BIOS files, or ports; backs up your previous kernel to `/userdata/Backup_Stock_Kernel_Extreme`.
+### What's New in `v2.0.0`
+- **Leaner Extreme Kernel Config:** Updated [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config) and added reproducible [`config/extreme.fragment`](config/extreme.fragment) + [`tools/build_kernel.sh`](tools/build_kernel.sh) (smaller `uImage`: `2,949,576 B → 2,752,392 B`).
+- **Expanded USB & System Modules (`30 → 38` `.ko`):** Now includes `scsi_mod.ko`, `sd_mod.ko`, `usb-storage.ko`, `cdc_ncm.ko`, `loop.ko`, and `tun.ko` alongside `xpad`, HID gamepads, USB audio, USB Ethernet, and Wi-Fi (`8188etv`, `8723bu`).
+- **Patch `0038` Refinement:** Cleaned up Cortex-A9 tuning and isolated `NANDPLL` GPU overclock (`400 / 480 MHz`).
+- **Retained from `v1.1.0`:** Mono audio 2× speed fix (patch `0041`), null-safe HDMI mirroring (patch `0039`), silenced battery-gauge log spam (patch `0040`), `exFAT` SD2 support, `100 Hz` gamepad polling, opt-in ZRAM (`128 MB LZ4`), and Dirty COW / ZRAM TOCTOU fixes.
 
 ---
 
@@ -41,6 +39,6 @@ To revert anytime, launch **KERNEL Extreme Updater** and select **Restore Previo
 ## License & Source (GNU GPL v2)
 
 - **License:** **GNU General Public License v2.0** — see [`LICENSE`](LICENSE). Free to use, modify, and redistribute under GPLv2.
-- **Source & Modifications:** Built from [`rg35xx-cfw/s500_kernel`](https://github.com/rg35xx-cfw/s500_kernel) (`81cc77b59250341b9abe90ed4188cde7b7aa1eeb`) with [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config), Extreme patches in [`patches/`](patches/) (`0036`, `0038`–`0041`), and [`tools/build_kernel_rg35xx.ps1`](tools/build_kernel_rg35xx.ps1), modified on `2026-12-24` by `@v3n0m3n0` (GPLv2 §2(a)).
+- **Source & Modifications:** Built from [`rg35xx-cfw/s500_kernel`](https://github.com/rg35xx-cfw/s500_kernel) (`81cc77b59250341b9abe90ed4188cde7b7aa1eeb`) with [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config), [`config/extreme.fragment`](config/extreme.fragment), Extreme patches in [`patches/`](patches/) (`0036`, `0038`–`0041`), [`tools/build_kernel.sh`](tools/build_kernel.sh), and [`tools/build_kernel_rg35xx.ps1`](tools/build_kernel_rg35xx.ps1), modified on `2026-12-28` by `@v3n0m3n0` (GPLv2 §2(a)).
 - **Written Offer (GPLv2 §3(b)):** Complete corresponding source is available for at least 3 years upon request via [GitHub Issues](https://github.com/v3n0m3n0/RG35XX-Extreme-Kernel-Updater/issues).
 - **No Warranty (GPLv2 §§11–12):** Provided as-is, **WITHOUT ANY WARRANTY** of any kind.
