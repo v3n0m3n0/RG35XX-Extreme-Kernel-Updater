@@ -1,0 +1,186 @@
+From 4242424242424242424242424242424242424242 Mon Sep 17 00:00:00 2001
+From: kernel-rg35xx <build@localhost>
+Date: Tue, 29 Dec 2026 13:43:00 +0100
+Subject: [PATCH] usb: dwc3: fix dangling xhci pointer and guard plugstate transitions
+
+On Actions S500, dwc3_host_exit() calls platform_device_unregister(dwc->xhci)
+without checking for NULL or clearing dwc->xhci. Switching Device -> Host via
+USB_B_OUT -> USB_A_OUT triggers a double platform_device_unregister() on a
+freed xhci device and locks up the console (black screen, solid green LED).
+
+Similarly, dwc3_gadget_plugout() does not check gadget_is_plugin, so sending
+USB_B_OUT while in Host mode frees an unregistered IRQ and powers off USB3
+clocks underneath a live xhci-hcd controller.
+
+Fix both paths with an idempotent, mutex-serialized IDLE/HOST/DEVICE state
+machine in __dwc3_set_plugstate(), clear dwc->xhci on exit and init error,
+and return host init errors so dwc3_plug_in() failures clean up USB3 power/clk.
+---
+ drivers/usb/dwc3/host.c           | 13 +++++-
+ drivers/usb/dwc3/hotplug_handle.c | 88 +++++++++++++++++++++++++++++----------
+ 2 files changed, 78 insertions(+), 23 deletions(-)
+
+diff --git a/drivers/usb/dwc3/host.c b/drivers/usb/dwc3/host.c
+--- a/drivers/usb/dwc3/host.c
++++ b/drivers/usb/dwc3/host.c
+@@ -44,6 +44,9 @@
+ 	struct platform_device	*xhci;
+ 	int			ret;
+ 
++	if (dwc->xhci)
++		return 0;
++
+ 	xhci = platform_device_alloc("xhci-hcd", PLATFORM_DEVID_AUTO);
+ 	if (!xhci) {
+ 		dev_err(dwc->dev, "couldn't allocate xHCI device\n");
+@@ -75,6 +78,7 @@
+ 	return 0;
+ 
+ err1:
++	dwc->xhci = NULL;
+ 	platform_device_put(xhci);
+ 
+ err0:
+@@ -83,5 +87,10 @@
+ 
+ void dwc3_host_exit(struct dwc3 *dwc)
+ {
+-	platform_device_unregister(dwc->xhci);
++	struct platform_device *xhci = dwc->xhci;
++
++	if (!xhci)
++		return;
++	dwc->xhci = NULL;
++	platform_device_unregister(xhci);
+ }
+diff --git a/drivers/usb/dwc3/hotplug_handle.c b/drivers/usb/dwc3/hotplug_handle.c
+--- a/drivers/usb/dwc3/hotplug_handle.c
++++ b/drivers/usb/dwc3/hotplug_handle.c
+@@ -15,6 +15,7 @@
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/list.h>
++#include <linux/mutex.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/kallsyms.h>
+ 
+@@ -188,9 +189,8 @@
+ 		dwc3_set_mode(dwc, DWC3_GCTL_PRTCAP_HOST);
+         	ret = dwc3_host_init(dwc);
+ 		if (ret) {
+-			//dev_err(dev, "failed to initialize host\n");
+-			//goto err2;
+-			return 0;
++			dev_err(dwc->dev, "failed to initialize host\n");
++			return ret;
+ 		}
+ 	}
+ 	else if(s == PLUGSTATE_B_IN){
+@@ -212,28 +212,88 @@
+ *	1:	host, A_IN,  plug in udisk via otg wire
+ *	2:	device, B_IN, connect to pc
+ */
++static DEFINE_MUTEX(dwc3_plug_mutex);
++
++static void dwc3_power_clk_off(void)
++{
++	if (owl_powergate_is_powered(OWL_POWERGATE_USB3))
++		owl_powergate_power_off(OWL_POWERGATE_USB3);
++	if (dwc3_clk_close)
++		dwc3_clk_close();
++}
++
+ int __dwc3_set_plugstate(struct dwc3	*dwc,int s)
+ {
+-   	if(dwc ==NULL){
++	int ret = 0;
++
++	if (dwc == NULL) {
+ 		printk("---dwc3  device (structure) not exist!!---\n");
+-        	return -ENODEV;
+-	}        
+-	if((s==PLUGSTATE_A_OUT)||(s==PLUGSTATE_B_OUT)||(s==PLUGSTATE_B_SUSPEND)){    
++		return -ENODEV;
++	}
++
++	mutex_lock(&dwc3_plug_mutex);
++
++	if (s == PLUGSTATE_A_OUT) {
++		if (!dwc->xhci) {
++			pr_debug("dwc3: PLUGSTATE_A_OUT skipped (host inactive)\n");
++			goto out;
++		}
+ 		printk("\n----udc_set_plugstate--PLUGSTATE_OUT--\n");
+-        	dwc3_plug_out(dwc,s);
+-		if(owl_powergate_is_powered(OWL_POWERGATE_USB3))
+-			owl_powergate_power_off(OWL_POWERGATE_USB3);    
+-		if(dwc3_clk_close)
+-			dwc3_clk_close();
+-		
+-	}
+-	else if((s==PLUGSTATE_A_IN)||(s==PLUGSTATE_B_IN)){
+-		printk("\n----udc_set_plugstate--PLUGSTATE_IN-%d--\n",s);
+-		if(dwc3_clk_open)
++		dwc3_plug_out(dwc, s);
++		dwc3_power_clk_off();
++	} else if (s == PLUGSTATE_B_OUT || s == PLUGSTATE_B_SUSPEND) {
++		if (!gadget_is_plugin) {
++			pr_debug("dwc3: PLUGSTATE_B_OUT skipped (gadget inactive)\n");
++			goto out;
++		}
++		printk("\n----udc_set_plugstate--PLUGSTATE_OUT--\n");
++		if (dwc->gadget_driver)
++			dwc3_plug_out(dwc, s);
++		else
++			gadget_is_plugin = 0;
++		dwc3_power_clk_off();
++	} else if (s == PLUGSTATE_A_IN) {
++		if (dwc->xhci) {
++			pr_debug("dwc3: PLUGSTATE_A_IN skipped (host already active)\n");
++			goto out;
++		}
++		if (gadget_is_plugin) {
++			if (dwc->gadget_driver)
++				dwc3_plug_out(dwc, PLUGSTATE_B_OUT);
++			else
++				gadget_is_plugin = 0;
++			dwc3_power_clk_off();
++		}
++		printk("\n----udc_set_plugstate--PLUGSTATE_IN-%d--\n", s);
++		if (dwc3_clk_open)
+ 			dwc3_clk_open();
+-		dwc3_plug_in(dwc,s);
+-	}
+-	return 0;
++		ret = dwc3_plug_in(dwc, s);
++		if (ret)
++			dwc3_power_clk_off();
++	} else if (s == PLUGSTATE_B_IN) {
++		if (!dwc->gadget_driver) {
++			pr_debug("dwc3: PLUGSTATE_B_IN skipped (no gadget driver)\n");
++			goto out;
++		}
++		if (gadget_is_plugin) {
++			pr_debug("dwc3: PLUGSTATE_B_IN skipped (gadget already active)\n");
++			goto out;
++		}
++		if (dwc->xhci) {
++			dwc3_plug_out(dwc, PLUGSTATE_A_OUT);
++			dwc3_power_clk_off();
++		}
++		printk("\n----udc_set_plugstate--PLUGSTATE_IN-%d--\n", s);
++		if (dwc3_clk_open)
++			dwc3_clk_open();
++		ret = dwc3_plug_in(dwc, s);
++		if (ret)
++			dwc3_power_clk_off();
++	}
++
++out:
++	mutex_unlock(&dwc3_plug_mutex);
++	return ret;
+ }
+ 
+ 
+-- 
+2.43.0

@@ -8,16 +8,20 @@ Standalone, non-destructive **Extreme KERNEL** updater (`KERNEL-Extreme-Updater.
 
 ---
 
-## Included Payload (`v2.0.0` — Linux `3.10.37` Extreme)
+## Included Payload (`v2.1.0` — Linux `3.10.37` Extreme)
 
 | Component | Target Path | Size / Count | MD5 |
 | :--- | :--- | ---: | :--- |
-| **`uImage-rg35xx-extreme`** | `p1:/uImage` | `2,752,392 B` | `43729c79e3b73abd2d2b7a2c1a7a324f` |
+| **`uImage-rg35xx-extreme`** | `p1:/uImage` | `2,753,040 B` | `a42206a12e2b6bdfb90942362928940a` |
 | **USB, Wi-Fi & system `.ko` modules** | `/lib/modules/3.10.37/` | **`38` modules** (`31` USB + `5` Wi-Fi + `loop.ko`, `tun.ko`) | Verified in `manifest.json` |
 
-`uImage-rg35xx-extreme` SHA-256: `b0a1811e6e4872f414a7b7a160ad98b02c80f0ec5cfe935460c2754beb43cc2a`
+`uImage-rg35xx-extreme` SHA-256: `2ab992b8d48b35a8b35e8deaa6906511204720eb22d0fa7c3f5040e1989ff2e3`
 
-### What's New in `v2.0.0`
+### What's New in `v2.1.0`
+- **Fixed Black Screen When Switching USB Modes:** Switching between **Wi-Fi**, **USB Host (OTG)**, and **Charge Only** no longer causes a black screen or forces a hardware reset.
+- **Important Tip:** If you use a USB Wi-Fi dongle, also install **[MiaUI-RG35XX-Unofficial-Update-Pack `v4.1.0`](https://github.com/v3n0m3n0/MiaUI-RG35XX-Unofficial-Update-Pack/releases/latest)** so your Wi-Fi connection stays stable without dropping out.
+
+### Previously in `v2.0.0`
 - **Leaner Extreme Kernel Config:** Updated [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config) and added reproducible [`config/extreme.fragment`](config/extreme.fragment) + [`tools/build_kernel.sh`](tools/build_kernel.sh) (smaller `uImage`: `2,949,576 B → 2,752,392 B`).
 - **Expanded USB & System Modules (`30 → 38` `.ko`):** Now includes `scsi_mod.ko`, `sd_mod.ko`, `usb-storage.ko`, `cdc_ncm.ko`, `loop.ko`, and `tun.ko` alongside `xpad`, HID gamepads, USB audio, USB Ethernet, and Wi-Fi (`8188etv`, `8723bu`).
 - **Patch `0038` Refinement:** Cleaned up Cortex-A9 tuning and isolated `NANDPLL` GPU overclock (`400 / 480 MHz`).
@@ -39,6 +43,6 @@ To revert anytime, launch **KERNEL Extreme Updater** and select **Restore Previo
 ## License & Source (GNU GPL v2)
 
 - **License:** **GNU General Public License v2.0** — see [`LICENSE`](LICENSE). Free to use, modify, and redistribute under GPLv2.
-- **Source & Modifications:** Built from [`rg35xx-cfw/s500_kernel`](https://github.com/rg35xx-cfw/s500_kernel) (`81cc77b59250341b9abe90ed4188cde7b7aa1eeb`) with [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config), [`config/extreme.fragment`](config/extreme.fragment), Extreme patches in [`patches/`](patches/) (`0036`, `0038`–`0041`), [`tools/build_kernel.sh`](tools/build_kernel.sh), and [`tools/build_kernel_rg35xx.ps1`](tools/build_kernel_rg35xx.ps1), modified on `2026-12-28` by `@v3n0m3n0` (GPLv2 §2(a)).
+- **Source & Modifications:** Built from [`rg35xx-cfw/s500_kernel`](https://github.com/rg35xx-cfw/s500_kernel) (`81cc77b59250341b9abe90ed4188cde7b7aa1eeb`) with [`config/rg35xx-extreme.config`](config/rg35xx-extreme.config), [`config/extreme.fragment`](config/extreme.fragment), Extreme patches in [`patches/`](patches/) (`0036`, `0038`–`0042`), [`tools/build_kernel.sh`](tools/build_kernel.sh), and [`tools/build_kernel_rg35xx.ps1`](tools/build_kernel_rg35xx.ps1), modified on `2026-12-29` by `@v3n0m3n0` (GPLv2 §2(a)).
 - **Written Offer (GPLv2 §3(b)):** Complete corresponding source is available for at least 3 years upon request via [GitHub Issues](https://github.com/v3n0m3n0/RG35XX-Extreme-Kernel-Updater/issues).
 - **No Warranty (GPLv2 §§11–12):** Provided as-is, **WITHOUT ANY WARRANTY** of any kind.
